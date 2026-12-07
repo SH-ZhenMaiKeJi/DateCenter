@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block title %}数据浏览 · DataCentor{% endblock %}
+
+{% block content %}
+<h1>数据浏览</h1>
+<p class="sub">直接查看库里的表与视图。选择左侧对象即可查看列、唯一索引与样例行。</p>
+
+<div class="preview-layout">
+  <aside class="preview-side card">
+    <div class="field" style="margin-bottom:10px">
+      <input type="text" id="inp-filter" placeholder="搜索表名…">
+    </div>
+    <div class="preview-tabs">
+      <button class="preview-tab active" data-kind="all">全部</button>
+      <button class="preview-tab" data-kind="table">表</button>
+      <button class="preview-tab" data-kind="view">视图</button>
+    </div>
+    <div id="object-list" class="preview-list">
+      <div class="muted" style="padding:12px">加载中…</div>
+    </div>
+  </aside>
+
+  <section class="preview-main">
+    <div class="card" id="hint-card">
+      <div class="row" style="align-items:flex-end">
+        <div class="field" style="flex:0 0 200px;margin-bottom:0">
+          <label>数据库连接 <span class="muted">（默认连接）</span></label>
+          <select id="sel-preview-conn"></select>
+        </div>
+        <div class="field" style="flex:2 1 260px;margin-bottom:0">
+          <label>数据表 <span class="muted">（也可手动输入，支持 库名.架构.表名）</span></label>
+          <input type="text" id="inp-object" placeholder="付款申请表">
+        </div>
+        <div class="field" style="flex:0 0 110px;margin-bottom:0">
+          <label>取前 N 行</label>
+          <input type="number" id="inp-top" value="20" min="1" max="200">
+        </div>
+        <div class="field" style="flex:0 0 auto;margin-bottom:0">
+          <label>&nbsp;</label>
+          <button class="btn btn--primary" id="btn-inspect">查看</button>
+        </div>
+      </div>
+      <div class="hint" id="load-hint"></div>
+    </div>
+
+    <div id="result-area" hidden>
+      <div class="grid" style="margin-bottom:16px">
+        <div class="stat">
+          <div class="stat-label">当前对象</div>
+          <div class="stat-value small" id="stat-object">—</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">列数</div>
+          <div class="stat-value" id="stat-cols">—</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">唯一索引</div>
+          <div class="stat-value" id="stat-idx">—</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">行数（估计）</div>
+          <div class="stat-value" id="stat-rows">—</div>
+        </div>
+      </div>
+
+      <div class="card card--flush">
+        <h2 style="padding:16px 20px 10px;margin:0">列清单</h2>
+        <div class="table-wrap" style="max-height:320px">
+          <table id="col-table">
+            <thead><tr><th>#</th><th>列名</th><th>类型</th><th>可空</th><th>标识列</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 style="margin-top:0">唯一索引</h2>
+        <div id="idx-list" class="muted"></div>
+      </div>
+
+      <div class="card card--flush">
+        <h2 style="padding:16px 20px 10px;margin:0">样例行</h2>
+        <div class="table-wrap" style="max-height:440px">
+          <table id="sample-table"><thead></thead><tbody></tbody></table>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ base_path }}/static/js/ui.js?v={{ asset_ver }}"></script>
+<script src="{{ base_path }}/static/js/preview.js?v={{ asset_ver }}"></script>
+{% endblock %}

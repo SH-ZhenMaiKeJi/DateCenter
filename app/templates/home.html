@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}总览 · DataCentor{% endblock %}
+
+{% block content %}
+<h1>数据中心总览</h1>
+<p class="sub">存储引擎：前端只认「查 / 存 / 删」，表结构与 SQL 不参与业务代码。</p>
+
+<div class="grid">
+  <div class="stat">
+    <div class="stat-label">数据表接口</div>
+    <div class="stat-value" id="stat-entities">—</div>
+  </div>
+  <div class="stat stat--default">
+    <div class="stat-label">默认连接</div>
+    <div class="stat-value stat-value--text" id="stat-default">—</div>
+  </div>
+  <div class="stat">
+    <div class="stat-label">数据库连接</div>
+    <div class="stat-value" id="stat-connections">—</div>
+  </div>
+  <div class="stat">
+    <div class="stat-label">项目数</div>
+    <div class="stat-value" id="stat-projects">—</div>
+  </div>
+  <div class="stat">
+    <div class="stat-label">服务端口</div>
+    <div class="stat-value" id="stat-port">{{ port }}</div>
+  </div>
+</div>
+
+<!-- 数据库连接：DBeaver 风格的连接卡列表 -->
+<div class="card db-panel">
+  <div class="flex-between" style="margin-bottom:14px">
+    <div>
+      <h2 style="margin:0">数据库连接</h2>
+      <p class="sub" style="margin:4px 0 0">业务数据所在的 SQL Server。开关控制连接是否可用。</p>
+    </div>
+    <a class="btn btn-sm" href="{{ base_path }}/admin/connection">管理连接</a>
+  </div>
+
+  <div class="db-grid" id="conn-grid">
+    <div class="muted" style="padding:16px">加载中…</div>
+  </div>
+</div>
+
+<div class="card card--flush">
+  <div class="flex-between" style="padding:16px 20px 10px">
+    <h2 style="margin:0">接口清单</h2>
+    <a class="btn btn-sm" href="{{ base_path }}/admin/entity">管理数据表接口</a>
+  </div>
+  <div class="table-wrap" style="max-height:460px">
+    <table id="entity-table">
+      <thead>
+        <tr>
+          <th>名称</th><th>项目</th><th>业务区块</th><th>数据表</th><th>连接</th>
+          <th>查</th><th>存</th><th>删</th><th>状态</th>
+        </tr>
+      </thead>
+      <tbody><tr><td colspan="9" class="muted" style="padding:16px 20px">加载中…</td></tr></tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ base_path }}/static/js/ui.js?v={{ asset_ver }}"></script>
+<script src="{{ base_path }}/static/js/home.js?v={{ asset_ver }}"></script>
+{% endblock %}

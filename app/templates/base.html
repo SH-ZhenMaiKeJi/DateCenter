@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}DataCentor 数据中心{% endblock %}</title>
+  <link rel="icon" href="{{ base_path }}/static/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="{{ base_path }}/static/css/app.css?v={{ asset_ver }}">
+  <script>window.DC_BASE_PATH = "{{ base_path }}";</script>
+  {% block head %}{% endblock %}
+</head>
+<body>
+<div class="app-shell {% if bare %}app-shell--bare{% endif %}">
+  {% if not bare %}
+  <aside class="sidebar">
+    <a class="brand" href="{{ base_path }}/admin">
+      <span class="brand-mark">DC</span>
+      <span class="brand-text"><strong>数据中心</strong><small>DataCentor</small></span>
+    </a>
+    <nav class="nav">
+      <a href="{{ base_path }}/admin" class="nav-link {% if active == 'home' %}active{% endif %}">总览</a>
+      <a href="{{ base_path }}/admin/connection" class="nav-link {% if active == 'connection' %}active{% endif %}">数据库连接</a>
+      <a href="{{ base_path }}/admin/entity" class="nav-link {% if active == 'entity' %}active{% endif %}">数据表接口配置</a>
+      <a href="{{ base_path }}/admin/entity/preview" class="nav-link {% if active == 'preview' %}active{% endif %}">数据浏览</a>
+      <a href="{{ base_path }}/admin/sql" class="nav-link {% if active == 'sql' %}active{% endif %}">SQL 控制台</a>
+      <a href="{{ base_path }}/admin/logs" class="nav-link {% if active == 'logs' %}active{% endif %}">日志</a>
+    </nav>
+    <div class="sidebar-foot">
+      <a href="{{ base_path }}/docs" class="docs-entry" target="_blank" rel="noreferrer">API 接口文档</a>
+      <span class="dot"></span><span>端口 {{ port }}</span>
+    </div>
+  </aside>
+  {% endif %}
+  <main class="main">
+    {% if warnings %}
+    <div class="banner banner--warn" role="alert">
+      <strong>配置告警</strong>
+      <ul>
+        {% for w in warnings %}
+        <li><code>{{ w.code }}</code> {{ w.entity }}：{{ w.message }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+    {% block content %}{% endblock %}
+  </main>
+</div>
+<div id="toast" class="toast" hidden></div>
+{% block scripts %}{% endblock %}
+</body>
+</html>

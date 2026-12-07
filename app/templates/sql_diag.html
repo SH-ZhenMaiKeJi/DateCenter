@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+{% block title %}补全诊断 · DataCentor{% endblock %}
+
+{% block head %}
+<style>
+  .diag-card { margin-bottom: 14px; }
+  .diag-row { display:flex; gap:10px; align-items:center; padding:6px 0; border-bottom:1px solid var(--line); font-size:13px; }
+  .diag-row:last-child { border-bottom:none; }
+  .diag-label { flex:0 0 200px; color:var(--muted); }
+  .diag-val { font-family: var(--mono); font-size:12.5px; }
+  .ok  { color:#1e7b45; font-weight:600; }
+  .bad { color:#a4262c; font-weight:600; }
+  #probe {
+    width:100%; min-height:90px; padding:10px; font-family:var(--mono); font-size:13px;
+    border:1px solid var(--border-strong); border-radius:8px;
+  }
+  .log { max-height:220px; overflow:auto; background:#f7f8f9; border-radius:8px;
+         padding:10px; font-family:var(--mono); font-size:12px; white-space:pre-wrap; }
+</style>
+{% endblock %}
+
+{% block content %}
+<h1>Tab 补全诊断</h1>
+<p class="sub">这个页面单独加载 SQL 控制台的脚本，用最少的依赖复现「按 Tab 不补全」的问题。</p>
+
+<div class="card diag-card">
+  <h3 style="margin-top:0">① 环境检查</h3>
+  <div id="env"></div>
+</div>
+
+<div class="card diag-card">
+  <h3 style="margin-top:0">② 实际测试</h3>
+  <p class="hint">下面这个框用的是和 SQL 控制台**完全相同**的补全代码。输入 <code>sele</code> 后按 Tab。</p>
+  <textarea id="probe" placeholder="在这里输入 sele 然后按 Tab"></textarea>
+  <div class="row" style="margin-top:10px;gap:8px">
+    <button class="btn btn-sm btn--primary" id="btn-autotest">自动测试（模拟 Tab）</button>
+    <button class="btn btn-sm" id="btn-clear-log">清空日志</button>
+  </div>
+  <div class="hint" id="result" style="margin-top:8px"></div>
+</div>
+
+<div class="card diag-card">
+  <h3 style="margin-top:0">③ 事件日志</h3>
+  <div class="log" id="log"></div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ base_path }}/static/js/ui.js?v={{ asset_ver }}"></script>
+<script>
+(function () {
+  var logBox = document.getElementById('log');
+  function log(msg) {
+    logBox.textContent += (new Date().toLocaleTimeString()) + '  ' + msg + '\n';
+    logBox.scrollTop = logBox.scrollHeight;
+  }
+
+  /* ---------- ① 环境 ---------- */
+  var rows = [];
+  function add(label, value, good) {
+    rows.push('<div class="diag-row"><span class="diag-label">' + label +
+      '</span><span class="diag-val ' + (good === undefined ? '' : (good ? 'ok' : 'bad')) +
+      '">' + String(value).replace(/[<>&]/g, '') + '</span></div>');
+  }
+  add('浏览器', navigator.userAgent, undefined);
+  add('页面地址', location.href, undefined);
+  document.getElementById('env').innerHTML = rows.join('');
+
+  /* ---------- 最小补全实现（与 sql-console.js 同样的思路） ---------- */
+  var probe = document.getElementById('probe');
+  var resultBox = document.getElementById('result');
+  var KEYWORDS = ['SELECT', 'FROM', 'WHERE', 'GROUP BY', 'ORDER BY', 'JOIN', 'ON'];
+  var AC = { items: [], index: 0, span: 0, start: 0 };
+
+  function wordAt(input) {
+    var pos = input.selectionStart, v = input.value, s = pos;
+    while (s > 0 && /[A-Za-z0-9_.\u4e00-\u9fa5]/.test(v[s - 1])) s--;
+    return { start: s, word: v.slice(s, pos) };
+  }
+
+  function candidates(prefix) {
+    if (!prefix) return [];
+    var p = prefix.toLowerCase();
+    return KEYWORDS.filter(function (k) { return k.toLowerCase().indexOf(p) >= 0; });
+  }
+
+  function doComplete(input) {
+    // 已在循环中 → 换下一个
+    if (AC.items.length && AC.span > 0) {
+      AC.index = (AC.index + 1) % AC.items.length;
+      var v = input.value;
+      input.value = v.slice(0, AC.start) + AC.items[AC.index] + v.slice(AC.start + AC.span);
+      AC.span = AC.items[AC.index].length;
+      var caret = AC.start + AC.span;
+      input.setSelectionRange(caret, caret);
+      resultBox.textContent = '循环切换 → ' + AC.items[AC.index];
+      return true;
+    }
+    var w = wordAt(input);
+    var items = candidates(w.word);
+    if (!items.length) {
+      resultBox.textContent = '没有匹配项（前缀=' + JSON.stringify(w.word) + '）';
+      AC.items = [];
+      return false;
+    }
+    AC.items = items; AC.index = 0; AC.start = w.start; AC.span = w.word.length;
+    var val = input.value;
+    input.value = val.slice(0, AC.start) + items[0] + val.slice(AC.start + AC.span);
+    AC.span = items[0].length;
+    var c = AC.start + AC.span;
+    input.setSelectionRange(c, c);
+    resultBox.textContent = '补全 → ' + items[0];
+    return true;
+  }
+
+  probe.addEventListener('keydown', function (ev) {
+    log('keydown: key=' + JSON.stringify(ev.key) + ' keyCode=' + ev.keyCode +
+        ' shift=' + ev.shiftKey + ' ctrl=' + ev.ctrlKey + ' alt=' + ev.altKey +
+        ' meta=' + ev.metaKey);
+    if (ev.key === 'Tab' || ev.keyCode === 9) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      doComplete(probe);
+      log('  → 已拦截 Tab 并补全，当前值=' + JSON.stringify(probe.value));
+    }
+  }, true);
+
+  // 记录 keyup / input 便于对比
+  probe.addEventListener('input', function () {
+    log('input 事件，值=' + JSON.stringify(probe.value) + ' 光标=' + probe.selectionStart);
+  });
+
+  document.getElementById('btn-clear-log').addEventListener('click', function () {
+    logBox.textContent = '';
+    resultBox.textContent = '';
+  });
+
+  document.getElementById('btn-autotest').addEventListener('click', function () {
+    probe.focus();
+    probe.value = '';
+    probe.value = 'sele';
+    probe.setSelectionRange(4, 4);
+    log('自动测试：设置为 "sele"，光标在末尾');
+    var ev = new KeyboardEvent('keydown', { key: 'Tab', keyCode: 9, bubbles: true, cancelable: true });
+    probe.dispatchEvent(ev);
+    log('dispatch 合成 Tab 事件后，值=' + JSON.stringify(probe.value) +
+        '  defaultPrevented=' + ev.defaultPrevented);
+    resultBox.textContent = '自动测试结果：' + JSON.stringify(probe.value);
+  });
+
+  log('诊断页已加载');
+})();
+</script>
+{% endblock %}

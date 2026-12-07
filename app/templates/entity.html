@@ -1,0 +1,358 @@
+{% extends "base.html" %}
+{% block title %}数据表接口配置 · DataCentor{% endblock %}
+
+{% block content %}
+<h1>数据表接口配置</h1>
+<p class="sub">新增业务只加数据行，不改代码。保存即校验：列不存在或防重键缺唯一索引都会被拦下。</p>
+
+<div class="project-bar">
+  <div class="project-tabs" id="project-tabs">
+    <div class="muted" style="padding:8px">加载中…</div>
+  </div>
+  <div class="project-actions">
+    <div class="project-picker-wrap">
+      <button type="button" class="btn btn-sm" id="btn-project-picker" title="搜索并打开项目">＋ 项目</button>
+      <div class="project-picker" id="project-picker" hidden>
+        <input type="text" id="project-search" placeholder="搜索项目…">
+        <div class="project-picker-list" id="project-picker-list"></div>
+        <div class="project-picker-foot">
+          <button type="button" class="picker-link" id="btn-new-project">+ 新建项目</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="split">
+  <div class="card">
+    <div class="flex-between">
+      <div class="row" style="align-items:center;gap:10px">
+        <h2 style="margin-top:0;margin-bottom:0" id="project-title">已配置接口</h2>
+        <label class="module-filter" id="module-filter-wrap" title="按模块筛选当前项目的接口">
+          <span class="hint">模块</span>
+          <select id="sel-module-filter" class="batch-select">
+            <option value="">全部模块</option>
+          </select>
+        </label>
+      </div>
+      <div class="row" style="gap:6px;flex:0 0 auto">
+        <button class="btn btn-sm" id="btn-new">+ 新建接口</button>
+        <button class="btn btn-sm" id="btn-export">导出</button>
+        <button class="btn btn-sm" id="btn-import">导入</button>
+      </div>
+    </div>
+    <div class="batch-bar" id="batch-bar">
+      <div class="batch-bar-info">
+        已选 <strong id="batch-count">0</strong> 项
+        <button type="button" class="picker-link" id="btn-select-all">全选</button>
+        <button type="button" class="picker-link" id="btn-select-none">清空</button>
+      </div>
+      <div class="batch-bar-action">
+        <span class="hint">批量设置数据库连接：</span>
+        <select id="sel-batch-conn" class="batch-select">
+          <option value="">（选择连接）</option>
+        </select>
+        <button type="button" class="btn btn-sm btn--primary" id="btn-batch-apply">应用</button>
+        <span class="hint" style="margin-left:12px">或迁移到项目：</span>
+        <select id="sel-batch-project" class="batch-select">
+          <option value="">（选择项目）</option>
+        </select>
+        <button type="button" class="btn btn-sm" id="btn-batch-move">迁移</button>
+        <label class="hint" style="display:flex;gap:5px;align-items:center;cursor:pointer;margin-left:4px"
+               title="勾选后：保留原接口不动，另在新项目下建一套同结构的副本（适合建调试用的镜像项目）">
+          <input type="checkbox" id="chk-copy"> 复制（保留原接口）
+        </label>
+        <span class="hint" style="margin-left:8px">（也可直接把勾选的行拖到项目标签上）</span>
+      </div>
+    </div>
+    <div class="table-wrap" style="max-height:460px">
+      <table id="entity-list">
+        <thead>
+          <tr>
+            <th class="col-check"><input type="checkbox" id="chk-all" title="全选"></th>
+            <th>名称</th><th>模块</th><th>连接</th><th>联合主键</th><th>存</th><th></th>
+          </tr>
+        </thead>
+        <tbody><tr><td colspan="7" class="muted">加载中…</td></tr></tbody>
+      </table>
+    </div>
+    <input type="file" id="import-file" accept="application/json,.json" hidden>
+  </div>
+
+  <div class="card form-card" id="form-card" hidden>
+    <div class="flex-between">
+      <h2 style="margin-top:0" id="form-title">编辑接口</h2>
+      <div class="row" style="gap:6px;flex:0 0 auto">
+        <button type="button" class="btn btn-sm btn--ghost" id="btn-close-form" title="收起配置面板">收起</button>
+        <button type="button" class="btn btn-sm" id="btn-copy" title="复制为新配置">复制</button>
+        <button type="button" class="btn btn-sm" id="btn-copy-json" title="把当前配置的 JSON 复制到剪贴板，便于项目间交换">复制 JSON</button>
+        <button type="button" class="btn btn-sm btn--danger" id="btn-delete" title="删除当前配置">删除</button>
+      </div>
+    </div>
+    <form id="entity-form" autocomplete="off">
+      <input type="hidden" name="id" id="inp-id">
+      <div class="row">
+        <div class="field">
+          <label>项目</label>
+          <input type="text" name="project" id="inp-project" placeholder="所属项目，接口名自动加「项目_」前缀">
+          <div class="hint" id="name-preview-hint"></div>
+        </div>
+        <div class="field">
+          <label>名称</label>
+          <input type="text" name="name" required placeholder="前端调用名，创建后可改">
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="field">
+          <label>业务区块</label>
+          <input type="text" name="module" placeholder="项目内分区，如 审核 / 付款 / 对账">
+        </div>
+        <div class="field">
+          <label>连接</label>
+          <select name="connection_name" id="sel-connection">
+            <option value="测试连接">测试连接</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>数据来源</label>
+          <div class="object-menu-tabs" id="src-mode-tabs" style="margin-bottom:8px">
+            <button type="button" class="object-tab active" data-src="table">物理表</button>
+            <button type="button" class="object-tab" data-src="sql">SQL 查询</button>
+          </div>
+        </div>
+        <div class="field" id="field-object">
+          <label>数据表</label>
+          <div class="object-input">
+            <input type="text" name="physical_object" id="inp-object" placeholder="表名或视图名">
+            <button type="button" class="btn btn-sm" id="btn-object-menu" title="从数据表 / 视图中选择">选择</button>
+          </div>
+          <div class="object-menu" id="object-menu" hidden>
+            <div class="object-menu-tabs">
+              <button type="button" class="object-tab active" data-kind="table">数据表</button>
+              <button type="button" class="object-tab" data-kind="view">视图</button>
+            </div>
+            <input type="text" class="object-menu-search" id="object-menu-search" placeholder="搜索名称…">
+            <div class="object-menu-list" id="object-menu-list">
+              <div class="picker-empty">加载中…</div>
+            </div>
+          </div>
+        </div>
+        <div class="field" id="field-sql" hidden>
+          <label>查询语句 <span class="muted">（只读；当作一张临时表使用，字段自动解析）</span></label>
+          <textarea name="sql_text" id="inp-sql" rows="6" spellcheck="false"
+                    placeholder="SELECT 公司名称, SUM(支出) AS 支出合计 FROM 银行日志 GROUP BY 公司名称"></textarea>
+          <div class="hint">
+            支持 SELECT 或 WITH 开头的单条查询。<b>保存时会执行一次验证并解析出列</b>，
+            查询、排序、分页与物理表完全一致。
+          </div>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>查看表结构</label>
+        <div class="row" style="gap:8px;align-items:center">
+          <button type="button" class="btn btn-sm btn--ai" id="btn-ai" title="用本地千问自动生成配置">
+            <span class="ai-spark">✦</span> AI 配置
+          </button>
+          <button type="button" class="btn btn-sm btn--primary" id="btn-parse-sql"
+                  title="执行一次查询语句，解析出返回哪些列" hidden>解析列</button>
+          <a class="btn btn-sm" id="link-preview" href="{{ base_path }}/admin/entity/preview">数据浏览页</a>
+          <button type="button" class="btn btn-sm btn--adv" id="btn-toggle-adv"
+                  aria-expanded="false" aria-controls="advanced-fields"
+                  title="展开/收起字段明细设置">
+            <span class="adv-caret">▸</span> 字段设置
+          </button>
+          <span class="hint" id="inspect-hint">选择数据表后自动加载字段与唯一索引。</span>
+        </div>
+        <div id="sql-columns" class="sql-columns" hidden></div>
+      </div>
+
+      <!-- AI 配置对话弹窗 -->
+      <div class="ai-modal" id="ai-modal" hidden>
+        <div class="ai-modal-backdrop" data-close="1"></div>
+        <div class="ai-modal-panel" role="dialog" aria-modal="true" aria-labelledby="ai-modal-title">
+          <header class="ai-modal-head">
+            <span class="ai-modal-mark">✦</span>
+            <div>
+              <h3 id="ai-modal-title">AI 配置助手</h3>
+              <p class="ai-modal-sub">读取物理表结构，自动生成接口配置</p>
+            </div>
+            <button type="button" class="ai-modal-close" id="ai-modal-close" aria-label="关闭">×</button>
+          </header>
+
+          <div class="ai-chat" id="ai-chat"></div>
+
+          <div class="ai-modal-foot" id="ai-modal-foot" hidden>
+            <div class="field" style="margin:0 0 10px">
+              <label>这是什么业务</label>
+              <div class="object-input">
+                <input type="text" id="ai-business" list="ai-business-list"
+                       placeholder="如：付款申请、采购订单（可输入或选择已有业务）">
+                <datalist id="ai-business-list"></datalist>
+                <button type="button" class="btn btn-sm btn--primary" id="ai-run">开始配置</button>
+              </div>
+              <div class="hint" id="ai-project-hint"></div>
+              <div class="hint" id="ai-name-preview"></div>
+            </div>
+            <div class="row" style="gap:8px;justify-content:flex-end">
+              <button type="button" class="btn btn-sm" id="ai-cancel">取消</button>
+            </div>
+          </div>
+
+          <div class="ai-modal-foot" id="ai-apply-foot" hidden>
+            <div class="row" style="gap:8px;justify-content:flex-end">
+              <button type="button" class="btn btn-sm" id="ai-again">重新配置</button>
+              <button type="button" class="btn btn-sm" id="ai-cancel2">取消</button>
+              <button type="button" class="btn btn-sm btn--primary" id="ai-apply">应用到表单</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 字段设置区：默认折叠，点「字段设置」展开；保存后自动折叠 -->
+      <div class="advanced-fields" id="advanced-fields" hidden>
+
+      <div class="field">
+        <label>联合主键</label>
+        <div id="pick-identity"></div>
+        <div class="picker-summary" id="sum-identity"></div>
+        <div class="hint">唯一定位一行的列，单列或联合列均可。库里已有主键就用它。</div>
+      </div>
+
+      <div class="field">
+        <label>防重键</label>
+        <div id="pick-dedup"></div>
+        <div class="picker-summary" id="sum-dedup"></div>
+        <div class="hint">什么算「同一条」。有对应唯一索引时由数据库保证；没有时靠串行锁兜底。</div>
+      </div>
+
+      <div class="field" id="index-picker" hidden>
+        <label>库中唯一索引</label>
+        <ul class="list" id="index-list"></ul>
+      </div>
+
+      <div class="row">
+        <div class="field">
+          <label>唯一索引名</label>
+          <input type="text" name="dedup_index" id="inp-dedup-index" placeholder="UX_银行日志_账户_时间_金额">
+        </div>
+        <div class="field">
+          <label>命中策略</label>
+          <select name="dedup_action" id="sel-dedup-action">
+            <option value="拒绝">拒绝（撞单报错）</option>
+            <option value="收集返回">收集返回（重复的返回前端，其余入库）</option>
+            <option value="跳过">跳过（只计数）</option>
+            <option value="更新">更新（以本次为准）</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>可读字段</label>
+        <div id="pick-readable"></div>
+        <div class="picker-summary" id="sum-readable"></div>
+        <div class="hint">不勾选任何列＝全部列可读。</div>
+      </div>
+
+      <div class="field">
+        <label>可改写字段</label>
+        <div id="pick-writable"></div>
+        <div class="picker-summary" id="sum-writable"></div>
+        <div class="hint">
+          仅约束<strong>更新</strong>：更新时传入此范围外的列会被整条拒绝。
+          插入新数据时不限制字段权限，任何已登记的列都可写入。
+        </div>
+      </div>
+
+      <div class="field">
+        <label>不可为空字段</label>
+        <div id="pick-required"></div>
+        <div class="picker-summary" id="sum-required"></div>
+        <div class="hint">
+          必须是可改写字段的子集。<strong>插入</strong>时这些列必须全部有值，缺一个即拒绝；
+          <strong>更新</strong>时只检查本次传了的列，传了空值即拒绝，没传则保持库中原值。
+          判定为空：<code>null</code>、未传、空白字符串；<code>0</code> 和 <code>false</code> 不算空。
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="field">
+          <label>默认排序</label>
+          <input type="text" name="default_order" id="inp-order" placeholder="申请日期 DESC">
+        </div>
+        <div class="field">
+          <label>版本列</label>
+          <input type="text" name="version_column" id="inp-version" placeholder="乐观锁列名，可选">
+        </div>
+      </div>
+
+      <div class="field">
+        <label>自动填</label>
+        <textarea name="auto_fill" id="inp-autofill" rows="4"
+          placeholder='{"createTime":"创建时间","updateTime":"最后更新时间"}'></textarea>
+        <div class="hint">
+          <strong>JSON 格式，可选</strong>（AI 配置会自动推断）。
+          键固定为下面四个，值填<strong>数据库列名</strong>。
+          <table class="autofill-spec">
+            <thead><tr><th>键</th><th>含义</th><th>写入时机</th><th>常见列名</th></tr></thead>
+            <tbody>
+              <tr><td><code>createTime</code></td><td>创建时间</td><td>仅新增时</td><td>创建时间、登记时间、提交时间</td></tr>
+              <tr><td><code>createUser</code></td><td>创建人</td><td>仅新增时</td><td>创建人、登记人、提交人</td></tr>
+              <tr><td><code>updateTime</code></td><td>更新时间</td><td>每次写入</td><td>最后更新时间、修改时间</td></tr>
+              <tr><td><code>updateUser</code></td><td>更新人</td><td>每次写入</td><td>最后修改人、更新人</td></tr>
+            </tbody>
+          </table>
+          示例：<code>{"createTime": "登记时间", "createUser": "登记人"}</code>
+          <br>
+          自动填的列<strong>不要放进可改写字段</strong>——它们由系统写入，前端不该传。
+          业务时间列（如「申请日期」「付款日期」）不要配在这里，应由用户填写。
+        </div>
+      </div>
+
+      </div><!-- /advanced-fields -->
+
+      <div class="field">
+        <label style="margin-bottom:8px">动作开关</label>
+        <div class="row" style="gap:18px">
+          <label class="check"><input type="checkbox" name="allow_query" checked> 允许查</label>
+          <label class="check"><input type="checkbox" name="allow_save"> 允许存</label>
+          <label class="check"><input type="checkbox" name="allow_delete"> 允许删</label>
+          <label class="check"><input type="checkbox" name="enabled" checked> 启用</label>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>说明</label>
+        <input type="text" name="description" placeholder="可选">
+      </div>
+
+      <!-- 连接校验结果：打开接口 / 切换连接后用目标连接实际判定一次。
+           不通过时锁定「保存配置」，而不是悄悄清空用户的列配置。 -->
+      <div id="conn-check-box"></div>
+
+      <div id="issue-box"></div>
+
+      <div class="row">
+        <button type="submit" class="btn btn--primary" id="btn-save">保存配置</button>
+        <button type="button" class="btn" id="btn-reset">清空表单</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="card form-placeholder" id="form-placeholder">
+    <div class="placeholder-icon">⚙</div>
+    <h2 style="margin:0 0 6px">配置面板</h2>
+    <p class="sub" style="margin-bottom:14px">
+      点击左侧列表中的接口可编辑；或新建一个接口。
+    </p>
+    <button type="button" class="btn btn--primary" id="btn-new-placeholder">+ 新建接口</button>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ base_path }}/static/js/ui.js?v={{ asset_ver }}"></script>
+<script src="{{ base_path }}/static/js/picker.js?v={{ asset_ver }}"></script>
+<script src="{{ base_path }}/static/js/entity.js?v={{ asset_ver }}"></script>
+{% endblock %}

@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% block title %}日志 · DataCentor{% endblock %}
+
+{% block content %}
+<h1>日志</h1>
+<p class="sub">查看数据操作记录、配置变更与服务运行日志。</p>
+
+<div class="log-tabs" role="tablist">
+  <button type="button" class="log-tab active" data-tab="data">数据操作日志</button>
+  <button type="button" class="log-tab" data-tab="config">配置变更</button>
+  <button type="button" class="log-tab" data-tab="runtime">服务运行日志</button>
+</div>
+
+<!-- 数据操作日志 -->
+<section class="log-panel" id="panel-data">
+  <div class="card">
+    <div class="log-filters">
+      <label class="field-inline">接口
+        <select id="f-data-entity"><option value="">全部</option></select>
+      </label>
+      <label class="field-inline">动作
+        <select id="f-data-action">
+          <option value="">全部</option>
+          <option value="query">查</option>
+          <option value="save">存</option>
+          <option value="delete">删</option>
+        </select>
+      </label>
+      <label class="field-inline">结果
+        <select id="f-data-success">
+          <option value="">全部</option>
+          <option value="1">成功</option>
+          <option value="0">失败</option>
+        </select>
+      </label>
+      <label class="field-inline">开始
+        <input type="date" id="f-data-from">
+      </label>
+      <label class="field-inline">结束
+        <input type="date" id="f-data-to">
+      </label>
+      <label class="field-inline">关键字
+        <input type="text" id="f-data-keyword" placeholder="接口/主键/内容">
+      </label>
+      <button type="button" class="btn btn-sm btn--primary" data-query="data">查询</button>
+      <button type="button" class="btn btn-sm" data-export="data">导出 CSV</button>
+    </div>
+    <div class="table-wrap" style="max-height:520px">
+      <table class="log-table">
+        <thead>
+          <tr><th>时间</th><th>接口</th><th>动作</th><th>主键</th><th>内容</th><th>结果</th></tr>
+        </thead>
+        <tbody id="tbody-data"><tr><td colspan="6" class="muted">加载中…</td></tr></tbody>
+      </table>
+    </div>
+    <div class="log-pager" id="pager-data"></div>
+  </div>
+</section>
+
+<!-- 配置变更 -->
+<section class="log-panel" id="panel-config" hidden>
+  <div class="card">
+    <div class="log-filters">
+      <label class="field-inline">接口
+        <select id="f-config-entity"><option value="">全部</option></select>
+      </label>
+      <label class="field-inline">开始
+        <input type="date" id="f-config-from">
+      </label>
+      <label class="field-inline">结束
+        <input type="date" id="f-config-to">
+      </label>
+      <label class="field-inline">关键字
+        <input type="text" id="f-config-keyword" placeholder="名称/区块/数据表">
+      </label>
+      <button type="button" class="btn btn-sm btn--primary" data-query="config">查询</button>
+      <button type="button" class="btn btn-sm" data-export="config">导出 CSV</button>
+    </div>
+    <div class="table-wrap" style="max-height:520px">
+      <table class="log-table">
+        <thead>
+          <tr><th>接口</th><th>项目</th><th>业务区块</th><th>数据表</th><th>连接</th><th>更新时间</th></tr>
+        </thead>
+        <tbody id="tbody-config"><tr><td colspan="6" class="muted">加载中…</td></tr></tbody>
+      </table>
+    </div>
+    <div class="log-pager" id="pager-config"></div>
+  </div>
+</section>
+
+<!-- 服务运行日志 -->
+<section class="log-panel" id="panel-runtime" hidden>
+  <div class="card">
+    <div class="log-filters">
+      <label class="field-inline">来源
+        <select id="f-run-source">
+          <option value="out">标准输出</option>
+          <option value="err">错误输出</option>
+        </select>
+      </label>
+      <label class="field-inline">关键字
+        <input type="text" id="f-run-keyword" placeholder="过滤关键字">
+      </label>
+      <button type="button" class="btn btn-sm btn--primary" data-query="runtime">刷新</button>
+      <button type="button" class="btn btn-sm" data-export="runtime">导出 CSV</button>
+      <span class="hint" id="run-hint"></span>
+    </div>
+    <pre class="log-pre" id="tbody-runtime">加载中…</pre>
+    <div class="log-pager" id="pager-runtime"></div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ base_path }}/static/js/ui.js?v={{ asset_ver }}"></script>
+<script src="{{ base_path }}/static/js/logs.js?v={{ asset_ver }}"></script>
+{% endblock %}

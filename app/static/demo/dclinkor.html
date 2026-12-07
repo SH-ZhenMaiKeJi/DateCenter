@@ -1,0 +1,1205 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DCLinkor 对接示例 · DataCentor</title>
+<style>
+  :root {
+    --ink: #1d4663; --text: #263b4a; --soft: #455d6d; --muted: #6a8192;
+    --accent: #2f6d8f; --accent-soft: #e2eef7; --line: #d6e3ee;
+    --bg: #f2f8fc; --surface: #fbfdff; --green: #5b9e96; --green-deep: #3f7a6d;
+    --green-soft: #e3f2ea; --red: #d9272e; --red-soft: #fdeceb;
+    --gold: #c0923f; --mono: "Cascadia Code", Consolas, "Courier New", monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 26px 30px 60px;
+    background: var(--bg); color: var(--text);
+    font-family: "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+    font-size: 14px; line-height: 1.65;
+  }
+  h1 {
+    font-family: "Songti SC", "SimSun", serif; font-size: 25px;
+    color: var(--ink); margin: 0 0 6px; padding-left: 13px; position: relative;
+  }
+  h1::before {
+    content: ""; position: absolute; left: 0; top: 5px; bottom: 5px; width: 4px;
+    border-radius: 2px; background: linear-gradient(180deg, var(--red), var(--gold));
+  }
+  h2 { font-size: 16px; margin: 0 0 4px; color: var(--ink); }
+  .sub { color: var(--soft); margin: 0 0 20px; font-size: 13px; }
+  .card {
+    background: var(--surface); border: 1px solid var(--line);
+    border-radius: 10px; padding: 18px 20px; margin-bottom: 16px;
+  }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; }
+  .field { display: flex; flex-direction: column; gap: 4px; }
+  .field label { font-size: 12.5px; color: var(--soft); }
+  input, select, textarea {
+    font: inherit; font-size: 13px; padding: 7px 10px;
+    border: 1px solid #bfd3e2; border-radius: 6px;
+    background: #fff; color: var(--text);
+  }
+  input:focus, select:focus, textarea:focus {
+    outline: 2px solid #a9c6dd; outline-offset: 1px; border-color: var(--accent);
+  }
+  button {
+    font: inherit; font-size: 13px; padding: 7px 16px; cursor: pointer;
+    border-radius: 6px; border: 1px solid var(--line);
+    background: var(--surface); color: var(--soft);
+    transition: all .15s;
+  }
+  button:hover { background: #f2f9fe; border-color: #a9c6dd; color: var(--accent); }
+  button.primary {
+    background: linear-gradient(135deg, #4384a8, #2f6d8f 58%, #24596f);
+    border-color: transparent; color: #f6faff; font-weight: 600;
+  }
+  button.primary:hover { color: #fff; filter: brightness(1.06); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  code, pre { font-family: var(--mono); }
+  pre {
+    margin: 0; padding: 12px 14px; border-radius: 8px;
+    background: #1d3a4c; color: #eaf3fa; font-size: 12.5px;
+    line-height: 1.6; overflow: auto; max-height: 320px;
+  }
+  pre .ok { color: #8fd9c8; }
+  pre .bad { color: #ff9b93; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th {
+    text-align: left; padding: 8px 10px; font-size: 12px;
+    color: var(--soft); background: #edf4fa;
+    border-bottom: 1px solid #bfd3e2;
+    box-shadow: inset 0 -2px 0 -1px rgba(217,39,46,.28);
+    white-space: nowrap;
+  }
+  td { padding: 7px 10px; border-bottom: 1px solid var(--line); }
+  .tag {
+    display: inline-block; padding: 1px 7px; border-radius: 5px;
+    font-size: 11.5px; font-weight: 600;
+  }
+  .tag--ok { background: var(--green-soft); color: var(--green-deep); }
+  .tag--bad { background: var(--red-soft); color: var(--red); }
+  .hint { color: var(--muted); font-size: 12px; margin-top: 6px; }
+  .out-title {
+    font-size: 12.5px; color: var(--soft); font-weight: 600;
+    margin: 0 0 6px; display: flex; justify-content: space-between;
+  }
+  .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+  @media (max-width: 1000px) { .cols { grid-template-columns: minmax(0, 1fr); } }
+  .table-box { max-height: 300px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; }
+  .table-box table { min-width: 100%; }
+
+  /* 条件写法说明 */
+  .cond-help {
+    margin-top: 10px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #f7fbff;
+  }
+  .cond-help > summary {
+    padding: 8px 12px;
+    cursor: pointer;
+    font-size: 12.5px;
+    color: var(--accent);
+    font-weight: 600;
+    user-select: none;
+  }
+  .cond-help[open] > summary { border-bottom: 1px solid var(--line); }
+  .cond-table {
+    width: 100%;
+    font-size: 12px;
+    border-collapse: collapse;
+  }
+  .cond-table th, .cond-table td {
+    padding: 6px 10px;
+    text-align: left;
+    border-bottom: 1px solid #e6eff7;
+    vertical-align: top;
+  }
+  .cond-table th { background: #edf4fa; font-size: 11.5px; color: var(--soft); }
+  .cond-table td:first-child { white-space: nowrap; color: var(--soft); }
+  .cond-table code {
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    padding: 0 4px;
+    font-size: 11.5px;
+  }
+  .cond-note {
+    margin: 0;
+    padding: 8px 12px 10px;
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.7;
+  }
+  .warn {
+    background: #fbf3e5; border: 1px solid #e6d3ac; color: #8f5f1f;
+    padding: 10px 14px; border-radius: 8px; font-size: 13px; margin-bottom: 16px;
+  }
+  .inline-step { color: var(--accent); font-weight: 700; margin-right: 6px; }
+
+  /* ---------- 请求/响应详情弹窗 ---------- */
+  .modal-mask {
+    position: fixed; inset: 0; z-index: 100;
+    background: rgba(29, 58, 76, .42);
+    display: flex; align-items: center; justify-content: center;
+    padding: 24px;
+  }
+  .modal-mask[hidden] { display: none; }
+  .modal {
+    background: var(--surface); border-radius: 12px;
+    width: min(920px, 100%); max-height: 88vh;
+    display: flex; flex-direction: column;
+    box-shadow: 0 24px 60px -24px rgba(29, 58, 76, .6);
+    border: 1px solid var(--line);
+  }
+  .modal-head {
+    display: flex; align-items: center; gap: 10px;
+    padding: 14px 18px; border-bottom: 1px solid var(--line);
+  }
+  .modal-head h3 { margin: 0; font-size: 15px; color: var(--ink); flex: 1; }
+  .modal-head .method {
+    font-family: var(--mono); font-size: 11.5px; font-weight: 700;
+    padding: 2px 8px; border-radius: 5px;
+    background: var(--accent-soft); color: var(--accent);
+  }
+  .modal-head .close-btn {
+    border: 0; background: transparent; cursor: pointer;
+    font-size: 20px; line-height: 1; color: var(--muted); padding: 0 4px;
+  }
+  .modal-head .close-btn:hover { color: var(--red); }
+  .modal-body { padding: 16px 18px; overflow: auto; }
+  .modal-sec { margin-bottom: 16px; }
+  .modal-sec:last-child { margin-bottom: 0; }
+  .step-no {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 18px; height: 18px; border-radius: 50%;
+    background: var(--accent); color: #fff;
+    font-size: 11px; font-weight: 700; margin-right: 2px;
+  }
+  /* 源码高亮（极简，仅区分关键字/字符串/注释） */
+  .src-kw { color: #7fd1e8; }
+  .src-str { color: #b8e986; }
+  .src-cmt { color: #7c94a6; font-style: italic; }
+  .src-fn { color: #ffd479; }
+  .doc-toggle {
+    font-size: 11.5px; color: var(--soft); font-weight: 400;
+    display: inline-flex; align-items: center; gap: 4px;
+    cursor: pointer; user-select: none;
+  }
+  .doc-toggle input { margin: 0; }
+  #modal-url {
+    font-size: 12px; padding: 8px 12px;
+    background: #edf4fa; color: var(--accent);
+    border: 1px solid var(--line);
+  }
+  .modal-sec h4 {
+    margin: 0 0 6px; font-size: 13px; color: var(--soft);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .modal-sec h4 .pills { font-weight: 400; }
+  .pill {
+    font-size: 11px; padding: 1px 7px; border-radius: 5px;
+    background: #edf4fa; color: var(--soft); font-family: var(--mono);
+  }
+  .pill--ok { background: var(--green-soft); color: var(--green-deep); }
+  .pill--bad { background: var(--red-soft); color: var(--red); }
+  .copy-btn {
+    margin-left: auto; font-size: 11.5px; padding: 2px 9px;
+    border-radius: 5px; cursor: pointer;
+    border: 1px solid var(--line); background: var(--surface); color: var(--soft);
+  }
+  .copy-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .modal pre { max-height: 340px; }
+  .modal-foot {
+    padding: 10px 18px; border-top: 1px solid var(--line);
+    display: flex; justify-content: flex-end; gap: 8px;
+  }
+</style>
+</head>
+<body>
+
+<h1>DCLinkor 对接示例</h1>
+<p class="sub">
+  一个 JS 类，封装 DataCentor 的「查 / 存 / 删」。业务系统不用写 SQL，也不用关心表结构。
+</p>
+
+<div class="warn">
+  <strong>本页就是示例代码</strong>：右键查看源码即可看到完整用法。实际项目里只需拷走
+  <code>DCLinkor.js</code> 这一个文件，无需任何依赖。
+</div>
+
+<!-- ========== 连接配置 ========== -->
+<div class="card">
+  <h2>① 创建连接器</h2>
+  <div class="row" style="margin-top:10px">
+    <div class="field" style="flex:1 1 320px">
+      <label>DataCentor 地址</label>
+      <input type="text" id="inp-base" value="http://127.0.0.1:8009">
+    </div>
+    <div class="field" style="flex:0 0 130px">
+      <label>超时（毫秒）</label>
+      <input type="number" id="inp-timeout" value="30000">
+    </div>
+    <div class="field" style="flex:0 0 auto">
+      <label>&nbsp;</label>
+      <button class="primary" id="btn-connect">创建并检查健康</button>
+    </div>
+  </div>
+  <div class="hint">
+    <code>const dc = new DCLinkor({ baseURL: 'http://127.0.0.1:8009' })</code>
+  </div>
+  <div class="hint" style="margin-top:8px">
+    <strong>项目切换：</strong>设 <code>DCLinkor.projectName = 'erp'</code> 后，
+    调用时只写接口本名即可（<code>dc.query('银行')</code> → <code>erp_银行</code>）。
+    想整体切到镜像项目只改这一处；也可以在页面里用
+    <code>window.DC_PROJECT_NAME = 'erp调试'</code> 覆盖（无需发版）。
+  </div>
+</div>
+
+<!-- ========== 接口名 ========== -->
+<div class="card">
+  <h2>② 选一个数据表接口</h2>
+  <div class="row" style="margin-top:10px">
+    <div class="field" style="flex:1 1 260px">
+      <label>从清单选择</label>
+      <select id="sel-entity">
+        <option value="">（先创建连接器）</option>
+      </select>
+    </div>
+    <div class="field" style="flex:1 1 260px">
+      <label>或直接输入接口名（entity）</label>
+      <input type="text" id="inp-entity" placeholder="erp_银行日志">
+    </div>
+    <div class="field" style="flex:0 0 auto">
+      <label>&nbsp;</label>
+      <button id="btn-load-entities">刷新清单</button>
+    </div>
+  </div>
+  <div class="hint" id="entity-hint">
+    接口名在 DataCentor 的「数据表接口配置」页维护。
+  </div>
+</div>
+
+<!-- ========== 三个方法 ========== -->
+<div class="cols">
+
+  <!-- 查 -->
+  <div class="card">
+    <h2><span class="inline-step">③</span>查 query</h2>
+    <div class="row" style="margin-top:10px">
+      <div class="field" style="flex:1 1 120px">
+        <label>页码</label>
+        <input type="number" id="inp-page" value="1" min="1">
+      </div>
+      <div class="field" style="flex:1 1 120px">
+        <label>每页条数</label>
+        <input type="number" id="inp-size" value="10" min="1" max="500">
+      </div>
+    </div>
+    <div class="field" style="margin-top:10px">
+      <label>条件（对象 = AND，数组 = OR；可留空）</label>
+      <textarea id="inp-where" rows="12" spellcheck="false">{
+  "交易时间": { ">=": "2026-09-01", "<": "2026-10-01" },
+  "收入": { ">": 0 },
+  "备注": { "notNull": true },
+  "$or": [
+    { "对方账户名": { "like": "医疗" } },
+    { "对方账户名": { "likeLeft": "科技" } }
+  ]
+}</textarea>
+    </div>
+    <div class="field" style="margin-top:8px">
+      <label>排序（可留空）</label>
+      <input type="text" id="inp-order" value="交易时间 DESC, id DESC">
+    </div>
+
+    <!-- 条件写法说明 -->
+    <details class="cond-help">
+      <summary>条件怎么写？（点开看全部写法）</summary>
+      <table class="cond-table">
+        <thead>
+          <tr><th>用途</th><th>写法</th><th>说明</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>相等</td>
+              <td><code>{ 状态: "待审" }</code></td>
+              <td>直接给值</td></tr>
+          <tr><td>比较</td>
+              <td><code>{ 收入: { "&gt;": 0 } }</code></td>
+              <td><code>=</code> <code>&lt;&gt;</code> <code>&gt;</code> <code>&gt;=</code> <code>&lt;</code> <code>&lt;=</code></td></tr>
+          <tr><td>同字段多条件</td>
+              <td><code>{ 交易时间: { "&gt;=": "A", "&lt;": "B" } }</code></td>
+              <td>对象里写多个操作符 = AND</td></tr>
+          <tr><td>集合</td>
+              <td><code>{ 分类: { in: ["转账","取现"] } }</code></td>
+              <td>还有 <code>notIn</code></td></tr>
+          <tr><td>模糊</td>
+              <td><code>{ 名: { like: "医疗" } }</code><br><code>{ 名: { likeLeft: "科技" } }</code></td>
+              <td>like 两端加 %，likeLeft 只在右侧加 %</td></tr>
+          <tr><td>空值</td>
+              <td><code>{ 备注: { notNull: true } }</code><br><code>{ 备注: { null: true } }</code></td>
+              <td>值写 true 即可</td></tr>
+          <tr><td>区间</td>
+              <td><code>{ 日: { between: ["起","止"] } }</code></td>
+              <td>value 必须是 2 个元素</td></tr>
+          <tr><td>同字段多值 <b>OR</b></td>
+              <td><code>{ 名: { like: ["医疗","科技"] } }</code></td>
+              <td>值给数组 = 该字段内部 OR</td></tr>
+          <tr><td>跨字段 <b>OR</b></td>
+              <td><code>{ $or: [ {A:1}, {B:2} ] }</code></td>
+              <td>与平级字段之间仍是 AND</td></tr>
+          <tr><td>嵌套分组</td>
+              <td><code>{ $or: [ { $and: [ {A:1},{B:2} ] }, { C:3 } ] }</code></td>
+              <td>$or / $and 可任意嵌套</td></tr>
+          <tr><td>忽略条件</td>
+              <td><code>{ 状态: null }</code></td>
+              <td>值为 null 的条件整条不生效</td></tr>
+        </tbody>
+      </table>
+      <p class="cond-note">
+        <strong>核心两条</strong>：JSON 对象默认 <strong>AND</strong>，数组代表 <strong>OR</strong>。
+        字段名必须是该接口的<strong>可读字段</strong>，否则会被拒绝。
+        <br>
+        也支持老格式 <code>[{ field, op, value }]</code>，照常可用。
+      </p>
+    </details>
+
+    <div class="row" style="margin-top:12px">
+      <button class="primary" id="btn-query">执行 query</button>
+    </div>
+    <div style="margin-top:12px">
+      <div class="out-title"><span>结果</span><span id="query-stat"></span></div>
+      <div id="query-table" class="table-box"></div>
+    </div>
+  </div>
+
+  <!-- 存 + 删 -->
+  <div>
+    <div class="card">
+      <h2><span class="inline-step">④</span>存 save</h2>
+      <div class="field" style="margin-top:10px">
+        <label>工作原语</label>
+        <select id="sel-primitive">
+          <option value="新增">新增</option>
+          <option value="更新">更新</option>
+          <option value="新增或更新">新增或更新</option>
+        </select>
+      </div>
+      <div class="field" style="margin-top:10px">
+        <label>数据（JSON 对象或数组）</label>
+        <textarea id="inp-data" rows="6" spellcheck="false">[
+  { "账户名": "示例账户", "交易时间": "2026-11-19 10:00:00", "金额": "100.00" }
+]</textarea>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <button class="primary" id="btn-save">执行 save</button>
+      </div>
+      <div class="hint">
+        <strong>部分成功不抛异常</strong>，必须检查返回值里的 <code>errdata</code>。
+      </div>
+      <div style="margin-top:12px">
+        <div class="out-title"><span>结果</span><span id="save-stat"></span></div>
+        <div id="save-out"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2><span class="inline-step">⑤</span>删 delete</h2>
+      <div class="field" style="margin-top:10px">
+        <label>主键（单列给值，联合键给对象）</label>
+        <input type="text" id="inp-key" placeholder="123  或  {&quot;单号&quot;:&quot;A001&quot;,&quot;行号&quot;:2}">
+      </div>
+      <div class="row" style="margin-top:12px">
+        <button class="primary" id="btn-delete">执行 delete</button>
+      </div>
+      <div class="hint">
+        需该接口在 DataCentor 里开启了「删」，并配置了联合主键。
+      </div>
+      <div style="margin-top:12px">
+        <div class="out-title"><span>结果</span><span id="del-stat"></span></div>
+        <div id="del-out"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ========== 请求/响应详情弹窗 ========== -->
+<div class="modal-mask" id="modal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-head">
+      <span class="method" id="modal-method">POST</span>
+      <h3 id="modal-title">请求详情</h3>
+      <button type="button" class="close-btn" id="modal-x" title="关闭">×</button>
+    </div>
+    <div class="modal-body">
+      <!-- ① 封装函数：DCLinkor 里真正执行的源码 -->
+      <div class="modal-sec">
+        <h4>
+          <span class="step-no">1</span>封装函数
+          <span class="pills" id="modal-src-meta"></span>
+          <label class="doc-toggle">
+            <input type="checkbox" id="chk-show-doc"> 显示注释
+          </label>
+          <button type="button" class="copy-btn" data-copy="modal-code">复制</button>
+        </h4>
+        <pre id="modal-code"></pre>
+      </div>
+
+      <!-- ② 前端数据定义：纯 JS 代码 -->
+      <div class="modal-sec">
+        <h4>
+          <span class="step-no">2</span>前端数据定义
+          <span class="pills" id="modal-in-meta"></span>
+          <button type="button" class="copy-btn" data-copy="modal-input">复制</button>
+        </h4>
+        <pre id="modal-input"></pre>
+      </div>
+
+      <!-- ③ 调用：可执行代码 -->
+      <div class="modal-sec">
+        <h4>
+          <span class="step-no">3</span>调用
+          <span class="pills" id="modal-call-meta"></span>
+          <button type="button" class="copy-btn" data-copy="modal-call">复制</button>
+        </h4>
+        <pre id="modal-call"></pre>
+      </div>
+
+      <!-- ③下：实际请求 -->
+      <div class="modal-sec">
+        <h4>
+          <span class="step-no">↳</span>实际发出的请求
+          <span class="pills" id="modal-req-meta"></span>
+          <button type="button" class="copy-btn" data-copy="modal-req">复制</button>
+        </h4>
+        <pre id="modal-url"></pre>
+        <pre id="modal-req" style="margin-top:8px"></pre>
+      </div>
+
+      <div class="modal-sec">
+        <h4>
+          <span class="step-no">4</span>后端输出
+          <span class="pills" id="modal-res-meta"></span>
+          <button type="button" class="copy-btn" data-copy="modal-res">复制</button>
+        </h4>
+        <pre id="modal-res"></pre>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button type="button" id="modal-close">关闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- ========== 日志 ========== -->
+<div class="card">
+  <h2>调用日志</h2>
+  <div class="row" style="margin:10px 0 12px">
+    <button id="btn-clear-log">清空</button>
+  </div>
+  <pre id="log">（暂无日志）</pre>
+</div>
+
+<script src="/static/js/DCLinkor.js"></script>
+<script>
+(function () {
+  "use strict";
+
+  var dc = null;
+  var logBox = document.getElementById("log");
+  var logs = [];
+
+  function log(line, kind) {
+    var t = new Date().toTimeString().slice(0, 8);
+    logs.push((kind ? "[" + kind + "] " : "") + t + "  " + line);
+    if (logs.length > 200) logs.shift();
+    logBox.textContent = logs.join("\n");
+    logBox.scrollTop = logBox.scrollHeight;
+  }
+
+  function $(id) { return document.getElementById(id); }
+
+  function pretty(obj) {
+    try { return JSON.stringify(obj, null, 2); } catch (e) { return String(obj); }
+  }
+
+  /** 统一错误提示：把 DCLinkorError 的 code / message 都显示出来 */
+  function showError(where, err) {
+    var msg = err && err.message ? err.message : String(err);
+    var code = err && err.code ? err.code : "UNKNOWN";
+    log(where + " 失败 [" + code + "] " + msg, "错误");
+    return '<pre><span class="bad">✗ ' + code + "</span>\n" + escapeHtml(msg) + "</pre>";
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>]/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c];
+    });
+  }
+
+  /* ---------------- ① 创建连接器 ---------------- */
+
+  $("btn-connect").addEventListener("click", async function () {
+    var base = $("inp-base").value.trim();
+    var timeout = parseInt($("inp-timeout").value, 10) || 30000;
+    try {
+      // 这就是全部初始化代码
+      dc = new DCLinkor({ baseURL: base, timeout: timeout });
+      // 挂到 window 便于在浏览器控制台里直接试：dc.query(...)
+      window.dc = dc;
+      log("创建 DCLinkor，baseURL=" + base);
+
+      var h = await dc.health();
+      log("健康检查通过：接口 " + h.entities + " 个，连接 " + h.connections + " 个", "成功");
+      $("btn-query").disabled = $("btn-save").disabled = $("btn-delete").disabled = false;
+
+      // 预加载 DCLinkor.js 源码，供详情弹窗展示「实际执行的代码」
+      var s = await loadDCSource();
+      log("已加载 DCLinkor.js 源码（" + s.length + " 字符），弹窗将展示真实函数体");
+
+      // 顺带读一次接口清单，方便演示
+      await loadEntities();
+    } catch (err) {
+      dc = null;
+      $("btn-query").disabled = $("btn-save").disabled = $("btn-delete").disabled = true;
+      showError("健康检查", err);
+    }
+  });
+
+  /* ---------------- ② 读接口清单 ---------------- */
+
+  async function loadEntities() {
+    if (!dc) { log("请先创建连接器", "提示"); return; }
+    var sel = $("sel-entity");
+    try {
+      // 接口清单属于管理接口，业务系统通常不需要；这里仅为演示方便
+      var url = $("inp-base").value.trim().replace(/\/+$/, "") + "/admin/api/entity/list";
+      var res = await fetch(url);
+      var body = await res.json();
+      var list = body.items || [];
+
+      sel.innerHTML = list.length
+        ? list.map(function (e) {
+            return '<option value="' + escapeHtml(e.name) + '">' +
+              escapeHtml(e.name) +
+              (e.project ? "（项目 " + escapeHtml(e.project) + "）" : "") +
+              "</option>";
+          }).join("")
+        : '<option value="">（没有配置任何接口）</option>';
+
+      $("entity-hint").textContent =
+        "共 " + list.length + " 个接口。接口名在 DataCentor 的「数据表接口配置」页维护。";
+      log("读到 " + list.length + " 个数据表接口：" +
+          list.map(function (e) { return e.name; }).join("、"));
+
+      if (list.length) {
+        // 默认选第一个，并同步到输入框
+        sel.value = list[0].name;
+        $("inp-entity").value = list[0].name;
+        log("默认选中接口：" + list[0].name);
+      }
+    } catch (err) {
+      sel.innerHTML = '<option value="">（读取失败）</option>';
+      log("读接口清单失败（不影响查/存/删）：" + err.message, "提示");
+    }
+  }
+
+  $("btn-load-entities").addEventListener("click", loadEntities);
+
+  // 下拉与输入框双向同步
+  $("sel-entity").addEventListener("change", function () {
+    if (this.value) {
+      $("inp-entity").value = this.value;
+      log("切换接口：" + this.value);
+    }
+  });
+
+  /* ------------------------------------------------------------
+   * 生成可复制运行的 JS 代码（不是说明文档）
+   * ------------------------------------------------------------ */
+
+  /** 把值序列化成 JS 字面量（保持中文可读，不转成 \uXXXX） */
+  function jsLiteral(v, indent) {
+    var pad = indent || "";
+    if (v === null) return "null";
+    if (v === undefined) return "undefined";
+    if (typeof v === "number" || typeof v === "boolean") return String(v);
+    if (typeof v === "string") return JSON.stringify(v);
+
+    if (Array.isArray(v)) {
+      if (!v.length) return "[]";
+      var items = v.map(function (x) {
+        return pad + "  " + jsLiteral(x, pad + "  ");
+      });
+      return "[\n" + items.join(",\n") + ",\n" + pad + "]";
+    }
+
+    if (typeof v === "object") {
+      var keys = Object.keys(v);
+      if (!keys.length) return "{}";
+      var props = keys.map(function (k) {
+        // 合法标识符（含中文）不加引号，否则用引号
+        var isValidId = /^[A-Za-z_$\u4e00-\u9fa5][\w$\u4e00-\u9fa5]*$/.test(k);
+        var key = isValidId ? k : JSON.stringify(k);
+        return pad + "  " + key + ": " + jsLiteral(v[k], pad + "  ");
+      });
+      return "{\n" + props.join(",\n") + "\n" + pad + "}";
+    }
+    return JSON.stringify(v);
+  }
+
+  /* ---------------- ③ 查 ---------------- */
+
+  $("btn-query").addEventListener("click", async function () {
+    var entity = $("inp-entity").value.trim();
+    if (!entity) { log("请填写接口名", "提示"); return; }
+
+    var where = [];
+    var rawWhere = $("inp-where").value.trim();
+    if (rawWhere) {
+      try { where = JSON.parse(rawWhere); }
+      catch (e) { log("条件不是合法 JSON：" + e.message, "错误"); return; }
+    }
+
+    var opts = {
+      where: where,
+      orderBy: $("inp-order").value.trim() || null,
+      page: parseInt($("inp-page").value, 10) || 1,
+      pageSize: parseInt($("inp-size").value, 10) || 10,
+    };
+    var body = {
+      entity: entity,
+      where: opts.where,
+      orderBy: opts.orderBy,
+      page: opts.page,
+      pageSize: opts.pageSize,
+    };
+
+    // 用 DCLinkor 的编译器算出最终发给服务端的条件
+    var compiled = [];
+    try {
+      compiled = DCLinkor.compileWhere(opts.where);
+    } catch (e) {
+      log("条件编译失败：" + e.message, "错误");
+      return;
+    }
+
+    var box = $("query-table");
+    var stat = $("query-stat");
+    box.innerHTML = '<div class="hint">查询中…</div>';
+    stat.textContent = "";
+
+    // ── 段②：前端数据定义（纯 JS 代码，可直接复制）
+    var inputText =
+      "const opts = " + jsLiteral(opts, "") + ";\n\n" +
+      "// 下面这段由 DCLinkor 内部自动生成，不是你要写的\n" +
+      "const compiled = " + jsLiteral(compiled, "") + ";"
+
+    // ── 段③：调用（可执行代码）
+    var callText =
+      "const r = await dc.query(" + JSON.stringify(entity) + ", opts);\n" +
+      "console.log(r.total);\n" +
+      "console.table(r.data);";
+
+    var t0 = performance.now();
+    try {
+      var r = await dc.query(entity, opts);
+      var ms = Math.round(performance.now() - t0);
+
+      stat.innerHTML = "共 " + r.total + " 条 · " + ms + "ms " +
+        '<button type="button" class="copy-btn" id="btn-q-detail">查看函数/数据/调用</button>';
+      $("btn-q-detail").addEventListener("click", function () { openDetail(lastCall); });
+
+      log("query「" + entity + "」返回 " + r.data.length + " 行，total=" + r.total, "成功");
+      renderTable(box, r.data);
+
+      lastCall = {
+        label: "query  " + entity,
+        method: "POST",
+        url: dc.baseURL + "/api/query",
+        fnName: "query",
+        source: extractMethod("query"),
+        input: inputText,
+        callText: callText,
+        request: body,
+        response: r,
+        ok: true,
+      };
+    } catch (err) {
+      box.innerHTML = showError("query", err);
+      stat.textContent = "";
+      lastCall = {
+        label: "query  " + entity + "（失败）",
+        method: "POST",
+        url: dc.baseURL + "/api/query",
+        fnName: "query",
+        source: extractMethod("query"),
+        input: inputText,
+        callText: callText,
+        request: body,
+        response: { code: err.code, message: err.message, details: err.details },
+        ok: false,
+      };
+    }
+  });
+
+  function renderTable(box, rows) {
+    if (!rows || !rows.length) {
+      box.innerHTML = '<div class="hint">没有数据</div>';
+      return;
+    }
+    var allCols = Object.keys(rows[0]);
+    // 列多时只展示前 6 列，避免横向溢出；完整字段见下方 JSON
+    var MAX_COLS = 6;
+    var cols = allCols.slice(0, MAX_COLS);
+    var head = "<tr>" + cols.map(function (c) { return "<th>" + escapeHtml(c) + "</th>"; }).join("") + "</tr>";
+    var body = rows.map(function (r) {
+      return "<tr>" + cols.map(function (c) {
+        var v = r[c];
+        if (v === null || v === undefined) return '<td class="hint">—</td>';
+        var s = String(v);
+        return '<td title="' + escapeHtml(s) + '">' +
+          escapeHtml(s.length > 18 ? s.slice(0, 18) + "…" : s) + "</td>";
+      }).join("") + "</tr>";
+    }).join("");
+
+    var extra = allCols.length > MAX_COLS
+      ? '<div class="hint">共 ' + allCols.length + " 列，此处只显示前 " + MAX_COLS +
+        " 列。完整字段：" + escapeHtml(allCols.join("、")) + "</div>"
+      : "";
+
+    box.innerHTML = "<table>" + "<thead>" + head + "</thead><tbody>" + body + "</tbody></table>" + extra;
+  }
+
+  /* ---------------- ④ 存 ---------------- */
+
+  $("btn-save").addEventListener("click", async function () {
+    var entity = $("inp-entity").value.trim();
+    if (!entity) { log("请填写接口名", "提示"); return; }
+
+    var data;
+    try { data = JSON.parse($("inp-data").value); }
+    catch (e) { log("数据不是合法 JSON：" + e.message, "错误"); return; }
+
+    var box = $("save-out");
+    var stat = $("save-stat");
+    box.innerHTML = '<div class="hint">保存中…</div>';
+    stat.textContent = "";
+
+    var primitive = $("sel-primitive").value;
+    var body = { entity: entity, data: data, primitive: primitive };
+
+    // ── 段②：前端数据定义（纯 JS 代码）
+    var saveInputText =
+      "const primitive = " + JSON.stringify(primitive) + ";\n\n" +
+      "const data = " + jsLiteral(data, "") + ";";
+
+    // ── 段③：调用（可执行代码）
+    var saveCallText =
+      "const r = await dc.save(" + JSON.stringify(entity) + ", data, primitive);\n\n" +
+      "console.log('成功', r.saved, '失败', r.failed);\n" +
+      "if (r.errdata.length) {\n" +
+      "  console.warn('失败明细', r.errdata);   // 部分失败不抛异常\n" +
+      "}";
+
+    try {
+      var r = await dc.save(entity, data, primitive);
+
+      // 关键：部分成功不会抛异常，必须自己看 errdata
+      stat.innerHTML =
+        '<span class="tag tag--ok">成功 ' + r.saved + "</span> " +
+        (r.failed ? '<span class="tag tag--bad">失败 ' + r.failed + "</span>" : "") +
+        ' <button type="button" class="copy-btn" id="btn-s-detail">查看函数/数据/调用</button>';
+      $("btn-s-detail").addEventListener("click", function () { openDetail(lastCall); });
+
+      log(
+        "save「" + entity + "」原语=" + primitive +
+        " 新增=" + r.inserted + " 更新=" + r.updated +
+        " 跳过=" + r.skipped + " 失败=" + r.failed,
+        r.failed ? "警告" : "成功"
+      );
+
+      var out = "";
+      if (r.errdata && r.errdata.length) {
+        out += "<pre><span class=\"bad\">✗ " + r.errdata.length + " 条失败</span>\n" +
+          escapeHtml(pretty(r.errdata)) + "</pre>";
+      }
+      if (r.savedata && r.savedata.length) {
+        out += "<pre><span class=\"ok\">✓ " + r.savedata.length + " 条已保存</span>\n" +
+          escapeHtml(pretty(r.savedata.slice(0, 3))) + "</pre>";
+      }
+      if (!out) out = '<div class="hint">无返回数据</div>';
+      box.innerHTML = out;
+
+      lastCall = {
+        label: "save  " + entity + "（" + primitive + "）",
+        method: "POST",
+        url: dc.baseURL + "/api/save",
+        fnName: "save",
+        source: extractMethod("save"),
+        input: saveInputText,
+        callText: saveCallText,
+        request: body,
+        response: r,
+        ok: r.failed ? false : true,
+      };
+    } catch (err) {
+      box.innerHTML = showError("save", err);
+      stat.textContent = "";
+      lastCall = {
+        label: "save  " + entity + "（失败）",
+        method: "POST",
+        url: dc.baseURL + "/api/save",
+        fnName: "save",
+        source: extractMethod("save"),
+        input: saveInputText,
+        callText: saveCallText,
+        request: body,
+        response: { code: err.code, message: err.message, details: err.details },
+        ok: false,
+      };
+    }
+  });
+
+  /* ---------------- ⑤ 删 ---------------- */
+
+  $("btn-delete").addEventListener("click", async function () {
+    var entity = $("inp-entity").value.trim();
+    if (!entity) { log("请填写接口名", "提示"); return; }
+
+    var raw = $("inp-key").value.trim();
+    if (!raw) { log("请填写主键", "提示"); return; }
+
+    // 以 { 开头则按对象（联合主键）解析，否则按标量
+    var key;
+    if (raw.charAt(0) === "{") {
+      try { key = JSON.parse(raw); }
+      catch (e) { log("主键对象不是合法 JSON：" + e.message, "错误"); return; }
+    } else if (/^-?\d+(\.\d+)?$/.test(raw)) {
+      key = Number(raw);
+    } else {
+      key = raw;
+    }
+
+    var box = $("del-out");
+    var stat = $("del-stat");
+    box.innerHTML = '<div class="hint">删除中…</div>';
+    stat.textContent = "";
+
+    var body = { entity: entity, key: key };
+
+    // ── 段②：前端数据定义（纯 JS 代码）
+    var delInputText = typeof key === "object"
+      ? "// 联合主键：给对象\nconst key = " + jsLiteral(key, "") + ";"
+      : "// 单列主键：给标量\nconst key = " + jsLiteral(key, "") + ";";
+
+    // ── 段③：调用（可执行代码）
+    var delCallText =
+      "const r = await dc.delete(" + JSON.stringify(entity) + ", key);\n" +
+      "console.log('已删除', r.deleted);";
+
+    try {
+      var r = await dc.delete(entity, key);
+      stat.innerHTML =
+        '<span class="tag tag--ok">已删除 ' + (r.deleted !== undefined ? r.deleted : 1) + " 条</span>" +
+        ' <button type="button" class="copy-btn" id="btn-d-detail">查看函数/数据/调用</button>';
+      $("btn-d-detail").addEventListener("click", function () { openDetail(lastCall); });
+
+      log("delete「" + entity + "」成功", "成功");
+      box.innerHTML = "<pre>" + escapeHtml(pretty(r)) + "</pre>";
+
+      lastCall = {
+        label: "delete  " + entity,
+        method: "POST",
+        url: dc.baseURL + "/api/delete",
+        fnName: "delete",
+        source: extractMethod("delete"),
+        input: delInputText,
+        callText: delCallText,
+        request: body,
+        response: r,
+        ok: true,
+      };
+    } catch (err) {
+      box.innerHTML = showError("delete", err);
+      stat.textContent = "";
+      lastCall = {
+        label: "delete  " + entity + "（失败）",
+        method: "POST",
+        url: dc.baseURL + "/api/delete",
+        fnName: "delete",
+        source: extractMethod("delete"),
+        input: delInputText,
+        callText: delCallText,
+        request: body,
+        response: { code: err.code, message: err.message, details: err.details },
+        ok: false,
+      };
+    }
+  });
+
+  /* ============================================================
+   * 请求/响应详情弹窗
+   * ============================================================ */
+
+  var lastCall = null;   // { method, url, request, response, code }
+
+  /* ------------------------------------------------------------
+   * 从 DCLinkor.js 源码里截取真正执行的那段函数体。
+   * 这样弹窗展示的不是手写的示意代码，而是正在运行的代码。
+   * ------------------------------------------------------------ */
+  var DC_SOURCE = "";     // DCLinkor.js 全文
+
+  async function loadDCSource() {
+    if (DC_SOURCE) return DC_SOURCE;
+    try {
+      var res = await fetch("/static/js/DCLinkor.js");
+      DC_SOURCE = await res.text();
+    } catch (e) {
+      DC_SOURCE = "";
+    }
+    return DC_SOURCE;
+  }
+
+  /**
+   * 截取类中某个方法的源码，从方法签名行开始，
+   * 按花括号配对找到方法结束。
+   * @param {string} name 方法名，如 'query'
+   */
+  function extractMethod(name) {
+    if (!DC_SOURCE) return "（未能读取 DCLinkor.js 源码）";
+    var lines = DC_SOURCE.split("\n");
+
+    // 找方法签名：  async query(...) {  或  query(...) {
+    var start = -1;
+    for (var i = 0; i < lines.length; i++) {
+      var ln = lines[i];
+      if (new RegExp("^\\s+(async\\s+)?" + name + "\\s*\\(").test(ln)) {
+        start = i;
+        break;
+      }
+    }
+    if (start < 0) return "（源码中未找到 " + name + " 方法）";
+
+    // 往上带上紧邻的注释块
+    var from = start;
+    while (from > 0) {
+      var prev = lines[from - 1].trim();
+      if (prev.startsWith("*") || prev.startsWith("/**") || prev.startsWith("/*")) {
+        from -= 1;
+      } else {
+        break;
+      }
+    }
+
+    // 从签名行开始配对花括号。
+    // 注意：参数里的默认值也可能含花括号（如 opts = {}），
+    // 所以先跳过「( ... )」参数区，只从函数体的第一个 { 开始计数。
+    var depth = 0, started = false, end = start;
+    var inParams = false, paramsDone = false;
+
+    for (var j = start; j < lines.length; j++) {
+      var lineText = lines[j];
+      var quote = null;   // 简单跳过字符串里的花括号
+
+      for (var k = 0; k < lineText.length; k++) {
+        var ch = lineText[k];
+
+        // 字符串状态机
+        if (quote) {
+          if (ch === "\\") { k += 1; continue; }
+          if (ch === quote) quote = null;
+          continue;
+        }
+        if (ch === '"' || ch === "'" || ch === "`") { quote = ch; continue; }
+
+        if (!started) {
+          // 参数区：遇到 ( 进入、遇到 ) 退出。
+          // 参数默认值里可能有花括号（如 opts = {}），在参数区内一律忽略。
+          if (!paramsDone) {
+            if (ch === "(") { inParams = true; continue; }
+            if (ch === ")") { inParams = false; paramsDone = true; continue; }
+            if (inParams) continue;
+          }
+          // 参数区已结束，遇到的第一个 { 即函数体开头
+          if (ch === "{") { started = true; depth = 1; }
+          continue;
+        }
+
+        if (ch === "{") depth += 1;
+        else if (ch === "}") {
+          depth -= 1;
+          if (depth === 0) { end = j; break; }
+        }
+      }
+      if (started && depth === 0) break;
+    }
+
+    var docLines = lines.slice(from, start);          // 上方注释（JSDoc）
+    var bodyLines = lines.slice(start, end + 1);      // 签名 + 函数体
+
+    // 去掉公共缩进
+    var body = bodyLines.join("\n").replace(/^ {2}/gm, "");
+    var doc = docLines.join("\n").replace(/^ {2}/gm, "");
+
+    return { body: body, doc: doc };
+  }
+
+  /** 极简 JS 语法高亮
+   *
+   *  注意顺序：若先处理注释，生成的 <span class="src-cmt"> 里的 "src-cmt"
+   *  会被后续的字符串规则再次包一层，破坏 HTML。所以这里统一用
+   *  「占位符」策略：先一次性扫描出所有片段，最后再拼装。
+   */
+  function highlightJS(code) {
+    var src = String(code);
+    var out = "";
+    var i = 0;
+
+    function wrap(cls, text) {
+      return '<span class="' + cls + '">' + escapeHtml(text) + "</span>";
+    }
+
+    while (i < src.length) {
+      var rest = src.slice(i);
+
+      // 块注释
+      var mBlock = rest.match(/^\/\*[\s\S]*?\*\//);
+      if (mBlock) { out += wrap("src-cmt", mBlock[0]); i += mBlock[0].length; continue; }
+
+      // 行注释
+      var mLine = rest.match(/^\/\/[^\n]*/);
+      if (mLine) { out += wrap("src-cmt", mLine[0]); i += mLine[0].length; continue; }
+
+      // 字符串
+      var mStr = rest.match(/^'[^'\n]*'|^"[^"\n]*"|^`[^`]*`/);
+      if (mStr) { out += wrap("src-str", mStr[0]); i += mStr[0].length; continue; }
+
+      // 关键字（整词）
+      var mKw = rest.match(
+        /^(async|await|const|let|var|return|if|else|throw|new|this|function|for|of|in|typeof|true|false|null|undefined)\b/
+      );
+      if (mKw) { out += wrap("src-kw", mKw[0]); i += mKw[0].length; continue; }
+
+      // 普通字符：转义后原样输出
+      out += escapeHtml(src[i]);
+      i += 1;
+    }
+    return out;
+  }
+
+  function openDetail(call) {
+    if (!call) { log("还没有调用记录", "提示"); return; }
+    lastCall = call;
+
+    $("modal-method").textContent = call.method || "POST";
+    $("modal-title").textContent = "调用详情 · " + (call.label || "");
+
+    function metaOf(v) {
+      if (v === undefined) return "";
+      var s = typeof v === "string" ? v : pretty(v);
+      return s.length + " 字符 / " + s.split("\n").length + " 行";
+    }
+
+    // ① 前端输入
+    // ② 前端数据定义：JS 代码，带高亮
+    var inText = call.input || "";
+    $("modal-input").innerHTML = inText ? highlightJS(inText) : "（无）";
+    $("modal-input").dataset.raw = inText;
+    $("modal-in-meta").textContent = metaOf(inText);
+
+    // ② 调用源码（真实函数体）
+    var src = call.source || {};
+    var showDoc = $("chk-show-doc").checked;
+    var codeText = showDoc && src.doc ? src.doc + "\n" + src.body : (src.body || "");
+    $("modal-code").innerHTML = codeText ? highlightJS(codeText) : "（无）";
+    $("modal-src-meta").textContent = src.body
+      ? "DCLinkor." + (call.fnName || "") + "() · " + metaOf(codeText)
+      : "";
+    // 高亮后 textContent 丢失，复制用原始文本
+    $("modal-code").dataset.raw = codeText;
+
+    // ③ 调用：可执行代码
+    var callCode = call.callText || "";
+    $("modal-call").innerHTML = callCode ? highlightJS(callCode) : "（无）";
+    $("modal-call").dataset.raw = callCode;
+    $("modal-call-meta").textContent = metaOf(callCode);
+
+    // ③下：实际请求
+    $("modal-url").textContent = call.url || "";
+    $("modal-req").textContent = call.request === undefined
+      ? "（无请求体）" : pretty(call.request);
+    $("modal-req-meta").textContent = metaOf(call.request);
+
+    // ④ 后端输出
+    $("modal-res").textContent = call.response === undefined
+      ? "（无响应体）" : pretty(call.response);
+    var resMeta = metaOf(call.response);
+    if (call.ok === false) resMeta = '<span class="pill pill--bad">失败</span> ' + resMeta;
+    else if (call.ok === true) resMeta = '<span class="pill pill--ok">成功</span> ' + resMeta;
+    $("modal-res-meta").innerHTML = resMeta;
+
+    $("modal").hidden = false;
+    $("modal").querySelector(".modal-body").scrollTop = 0;
+    document.body.style.overflow = "hidden";
+  }
+
+  function closeDetail() {
+    $("modal").hidden = true;
+    document.body.style.overflow = "";
+  }
+
+  $("modal-x").addEventListener("click", closeDetail);
+  $("modal-close").addEventListener("click", closeDetail);
+  // 显示/隐藏注释：重绘源码块
+  $("chk-show-doc").addEventListener("change", function () {
+    if (lastCall) openDetail(lastCall);
+  });
+  $("modal").addEventListener("click", function (ev) {
+    if (ev.target === this) closeDetail();   // 点遮罩关闭
+  });
+  document.addEventListener("keydown", function (ev) {
+    if (ev.key === "Escape" && !$("modal").hidden) closeDetail();
+  });
+
+  // 复制按钮
+  document.querySelectorAll("[data-copy]").forEach(function (btn) {
+    btn.addEventListener("click", async function () {
+      var target = $(btn.dataset.copy);
+      // 高亮过的代码块用 dataset.raw 保存原始文本
+      var text = target.dataset && target.dataset.raw
+        ? target.dataset.raw
+        : (target.textContent || "");
+      try {
+        await navigator.clipboard.writeText(text);
+        var old = btn.textContent;
+        btn.textContent = "已复制";
+        setTimeout(function () { btn.textContent = old; }, 1200);
+      } catch (e) {
+        // 非安全上下文（http）下 clipboard 可能不可用，退回选中
+        var range = document.createRange();
+        range.selectNodeContents(target);
+        var sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(range);
+        btn.textContent = "请按 Ctrl+C";
+      }
+    });
+  });
+
+  /* ---------------- 日志 ---------------- */
+
+  $("btn-clear-log").addEventListener("click", function () {
+    logs = [];
+    logBox.textContent = "（暂无日志）";
+  });
+
+  // 默认禁用三个业务按钮，直到连接成功
+  $("btn-query").disabled = $("btn-save").disabled = $("btn-delete").disabled = true;
+  log("页面就绪。点「创建并检查健康」开始。");
+})();
+</script>
+</body>
+</html>

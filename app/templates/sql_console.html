@@ -1,0 +1,313 @@
+{% extends "base.html" %}
+{% block title %}SQL 控制台 · DataCentor{% endblock %}
+
+{% block head %}
+<style>
+  /* 左右分栏：左 = AI 对话，右 = SQL 脚本 + 结果 */
+  /* 左右分栏按黄金分割：左栏占 38.2%（1 - 0.618），右栏 61.8%。
+   * 左栏放表/视图/函数清单，需要足够宽度显示较长的表名与参数；
+   * 右栏放 AI 与脚本，是主要工作区，占比更大。
+   * 最小 420px 保证长表名不被截断，最大 620px 防止挤压右栏。 */
+  .sql-wrap {
+    display:grid;
+    grid-template-columns: minmax(420px, 38.2fr) minmax(0, 61.8fr);
+    gap:16px; align-items:start;
+  }
+  @media (max-width: 1400px) {
+    .sql-wrap { grid-template-columns: minmax(360px, 36fr) minmax(0, 64fr); }
+  }
+  @media (max-width: 1080px) { .sql-wrap { grid-template-columns: 1fr; } }
+
+  .sql-side { display:flex; flex-direction:column; gap:12px; }
+
+  /* ---------- 表 / 视图 两个 tab ---------- */
+  .obj-tabs {
+    display:flex; gap:4px; margin-bottom:8px;
+    border-bottom:1px solid var(--line);
+  }
+  .obj-tab {
+    flex:1 1 0; padding:6px 0; border:none; background:transparent; cursor:pointer;
+    font:inherit; font-size:13px; font-weight:600; color:var(--muted);
+    border-bottom:2px solid transparent; margin-bottom:-1px; transition:.15s;
+  }
+  .obj-tab:hover { color:var(--accent-strong); }
+  .obj-tab.active { color:var(--accent-strong); border-bottom-color:var(--accent-strong); }
+  .obj-tab .tab-badge {
+    display:inline-block; min-width:18px; padding:0 5px;
+    border-radius:9px; background:var(--primary-wash); color:var(--accent-strong);
+    font-size:11px; font-weight:700; line-height:16px; text-align:center;
+  }
+  .obj-tab.active .tab-badge { background:var(--accent-strong); color:#fff; }
+
+  /* 表结构树 */
+  .obj-tree { max-height: 520px; overflow:auto; font-size:12.5px; }
+  .obj-row {
+    display:flex; align-items:center; gap:6px; padding:2px 4px; border-radius:6px;
+  }
+  .obj-row:hover { background: var(--primary-wash); }
+  .obj-row.has-note { background: #fffbe8; }
+  .obj-row .obj-pin { flex:0 0 auto; margin:0; cursor:pointer; }
+  .obj-main { flex:1 1 auto; display:flex; gap:5px; align-items:center; cursor:pointer; overflow:hidden; }
+  .obj-note-mini {
+    color: var(--muted); font-size:11px; overflow:hidden;
+    text-overflow:ellipsis; white-space:nowrap; max-width:110px;
+  }
+  .obj-edit {
+    flex:0 0 auto; border:none; background:transparent; cursor:pointer;
+    color: var(--muted); font-size:13px; padding:0 3px; line-height:1;
+  }
+  .obj-edit:hover { color: var(--accent-strong); }
+  .obj-cols { padding-left:22px; color: var(--muted); font-family: var(--mono); font-size:11.5px; }
+
+  /* 说明编辑器 */
+  .note-editor {
+    margin:4px 0 8px 20px; padding:8px; border-radius:8px;
+    background:#fffbe8; border:1px solid #f0e2b0;
+  }
+  .note-editor textarea {
+    width:100%; min-height:48px; padding:6px 8px; font-size:12px;
+    border:1px solid var(--border-strong); border-radius:6px; resize:vertical;
+  }
+  .note-actions { display:flex; gap:6px; align-items:center; margin-top:6px; }
+  .note-status { font-size:11.5px; }
+
+  /* ---------- AI 生成区 ---------- */
+  .ai-panel { display:flex; flex-direction:column; }
+
+  /* 多行输入：3 行，Enter 提交，Ctrl+Enter 换行 */
+  .ai-input-wrap { position:relative; }
+  #inp-question {
+    width:100%; min-height:64px; padding:8px 10px; resize:none;
+    font-family: inherit; font-size:13px; line-height:1.55;
+    border:1px solid var(--border-strong); border-radius:8px;
+  }
+  #inp-question:focus { outline:none; border-color:#8fb6d2; box-shadow:0 0 0 3px rgba(53,122,137,.10); }
+
+  /* ---------- SQL 编辑器：叠层高亮 ---------- */
+  /* textarea 透明文字 + 底下 <pre> 上色，滚动同步，实现轻量语法高亮 */
+  .editor-wrap { position:relative; }
+  .code-layer, #sql-editor {
+    width:100%; min-height:200px; margin:0; padding:12px;
+    font-family: var(--mono); font-size:13px; line-height:1.65;
+    tab-size: 2; border-radius:8px; white-space:pre-wrap; word-break:break-word;
+    overflow-wrap:break-word; box-sizing:border-box;
+  }
+  .code-layer {
+    position:absolute; inset:0; overflow:hidden; pointer-events:none;
+    color: var(--text); border:1px solid transparent;
+  }
+  #sql-editor {
+    position:relative; z-index:2; background:transparent; color:transparent;
+    caret-color: var(--text); resize:vertical; border:1px solid var(--border-strong);
+  }
+  #sql-editor:focus { outline:none; border-color:#8fb6d2; box-shadow:0 0 0 3px rgba(53,122,137,.10); }
+  #sql-editor::selection { background: rgba(53,122,137,.22); }
+  /* 高亮配色 */
+  .tok-kw   { color:#0b62a4; font-weight:600; }   /* 关键字 */
+  .tok-fn   { color:#8a4baf; }                    /* 函数 */
+  .tok-str  { color:#1e7b45; }                    /* 字符串 */
+  .tok-num  { color:#b26a00; }                    /* 数字 */
+  .tok-cmt  { color:#8a9099; font-style:italic; } /* 注释 */
+  .tok-ident{ color:var(--text); }                /* 标识符（表名/列名） */
+
+  /* Cisco 风格补全提示：紧贴输入框下方 */
+  .ac-status {
+    position:absolute; z-index:40;
+    padding:4px 10px; border-radius:6px;
+    background:#fff; border:1px solid var(--border-strong);
+    box-shadow:0 4px 14px -6px rgba(0,0,0,.22);
+    font-size:12px; line-height:1.6; font-family: var(--mono);
+    display:flex; gap:10px; align-items:center; white-space:nowrap;
+  }
+  .ac-status .ac-count { margin-left:auto; padding-left:10px; color:var(--muted); font-size:11px; }
+
+  /* ---------- 结果区 ---------- */
+  .run-bar { display:flex; gap:10px; align-items:center; margin-top:10px; flex-wrap:wrap; }
+  .res-set { border:1px solid var(--line); border-radius:8px; margin-top:12px; overflow:hidden; }
+  .res-head {
+    padding:7px 12px; background:#f6f8f9; font-size:12.5px; display:flex;
+    justify-content:space-between; gap:12px; border-bottom:1px solid var(--line);
+  }
+  .res-scroll { max-height:360px; overflow:auto; }
+  /* 列宽按内容自适应，不铺满整行：
+   * width:100% 会把 3 列平均摊到整个容器宽度（实测月份/销量被拉开几百像素，
+   * 眼睛要在两列之间来回跳）。这里用 max-content 让列紧贴内容，
+   * 表格整体按内容宽度显示，左侧对齐。 */
+  .res-table {
+    border-collapse:collapse; font-size:12.5px;
+    width:auto; min-width:0;
+  }
+  .res-table th, .res-table td {
+    padding:5px 14px 5px 10px; text-align:left;
+    border-bottom:1px solid var(--line); white-space:nowrap;
+  }
+  .res-table th { position:sticky; top:0; background:#fafbfb; font-weight:600; }
+  .res-table td.num {
+    text-align:right; font-variant-numeric: tabular-nums;
+    padding-left:20px;      /* 数字列与左侧文字留出呼吸 */
+  }
+  /* 最后一列不额外留右边距，避免视觉重心偏左 */
+  .res-table th:last-child, .res-table td:last-child { padding-right:10px; }
+  .res-err { background:#fdecea; color:#a4262c; padding:10px 12px; border-radius:8px; margin-top:12px; font-size:12.5px; }
+  .res-note {
+    padding:7px 12px; background:#fffbe8; border-top:1px solid var(--line);
+    font-size:12px; color:#8a6d1f;
+  }
+
+  /* 数据库消息（SET STATISTICS TIME 计时、PRINT、警告） */
+  .res-msgs {
+    padding:8px 12px; background:#f6f8f9; border-top:1px solid var(--line);
+    font-family: var(--mono); font-size:11.5px; color:#5a6673;
+    line-height:1.6; white-space:pre-wrap;
+  }
+  .res-msgs-title {
+    font-family: inherit; font-weight:700; color:var(--muted);
+    margin-bottom:4px; font-size:11px; letter-spacing:.3px;
+  }
+
+  /* AI 文字回答（结果行数少时替代表格）
+   *
+   * 目的**不是**"用文字代替表格"，而是让结果更醒目：
+   * 表格里一个孤零零的数字要来回找列头才看得懂，这里直接把它放大成主答案。
+   */
+  .ai-answer {
+    background: linear-gradient(180deg, #f7fbfd 0%, #ffffff 60%);
+    border:1px solid var(--line);
+    border-left:4px solid var(--accent-strong);
+    border-radius:10px; margin-top:12px; padding:16px 20px;
+    box-shadow: 0 1px 2px rgba(0,0,0,.04);
+  }
+  .ai-answer-head {
+    font-size:12px; font-weight:700; color:var(--accent-strong);
+    letter-spacing:.3px; margin-bottom:10px;
+    display:flex; align-items:center; gap:6px;
+  }
+  .ai-answer-body {
+    font-size:19px; line-height:1.6; color:var(--ink);
+    font-weight:600; word-break:break-word;
+  }
+  /* 高亮数字：AI 用 <span class="hl"> 包裹，让数据成为视觉主体 */
+  .ai-answer-body .hl,
+  .ai-answer-body .ai-num {
+    font-size:23px; font-weight:800; color:var(--accent-strong);
+    font-family: var(--mono);
+    padding:0 2px;
+  }
+  /* AI 自定排版的表格：清爽、留白足够，不抢结论的视觉重心 */
+  .ai-answer-body table {
+    width:100%; border-collapse:collapse; margin:10px 0 4px;
+    font-size:13px; font-weight:400;
+  }
+  .ai-answer-body th {
+    text-align:left; padding:7px 10px; background:var(--primary-wash);
+    color:var(--accent-strong); font-weight:700;
+    border-bottom:1.5px solid var(--accent-strong);
+    white-space:nowrap;
+  }
+  .ai-answer-body td {
+    padding:6px 10px; border-bottom:1px solid var(--line);
+  }
+  .ai-answer-body tr:last-child td { border-bottom:none; }
+  .ai-answer-body tbody tr:hover { background:#fafcfd; }
+  .ai-answer-body ul, .ai-answer-body ol {
+    margin:8px 0; padding-left:22px; font-size:15px; font-weight:500;
+  }
+  .ai-answer-body li { margin:3px 0; }
+  .ai-answer-body code {
+    font-family: var(--mono); font-size:13px;
+    background:var(--primary-wash); padding:1px 5px; border-radius:4px;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<h1>SQL 控制台</h1>
+<p class="sub">
+  左边用一句话让 AI 写 SQL（生成后自动填入右侧脚本框），检查无误再执行。
+  <b>执行需目标连接勾选「允许执行 SQL」</b>，默认关闭，仅供开发调试。
+</p>
+
+<div class="sql-wrap">
+  <!-- ================= 左栏：连接 / 授权 / 表视图（表·视图两个 tab） ================= -->
+  <aside class="sql-side">
+    <div class="card" style="margin:0">
+      <h3 style="margin:0 0 8px;font-size:13.5px">数据库连接</h3>
+      <select id="sel-conn"></select>
+
+      <div class="row" style="margin-top:10px;gap:8px;align-items:center">
+        <button type="button" class="btn btn-sm" id="btn-refresh-catalog">刷新表结构</button>
+        <span class="tag" id="exec-flag">—</span>
+      </div>
+
+      <label class="check" style="margin-top:10px" title="开启后本服务可对该库执行任意 SQL（含改数据、改结构）">
+        <input type="checkbox" id="chk-allow-execute"> 允许执行 SQL
+      </label>
+      <div class="hint" id="exec-warn" hidden style="color:var(--vermilion);margin-top:4px">
+        ⚠ 已开启：能访问本页的人都可以对该库执行任意 SQL。仅建议开发调试时开启。
+      </div>
+    </div>
+
+    <div class="card" style="margin:0">
+      <!-- 全部 / 表 / 视图 / 函数 / 存储过程 -->
+      <div class="obj-tabs" id="obj-tabs">
+        <button type="button" class="obj-tab active" data-kind="all">
+          全部 <span class="tab-badge" id="cnt-all">0</span>
+        </button>
+        <button type="button" class="obj-tab" data-kind="table">
+          表 <span class="tab-badge" id="cnt-table">0</span>
+        </button>
+        <button type="button" class="obj-tab" data-kind="view">
+          视图 <span class="tab-badge" id="cnt-view">0</span>
+        </button>
+        <button type="button" class="obj-tab" data-kind="function">
+          函数 <span class="tab-badge" id="cnt-function">0</span>
+        </button>
+        <button type="button" class="obj-tab" data-kind="procedure">
+          存储过程 <span class="tab-badge" id="cnt-procedure">0</span>
+        </button>
+      </div>
+      <input type="text" id="obj-filter" placeholder="搜索名称…" style="margin-bottom:6px">
+      <div class="obj-tree" id="obj-tree"><div class="muted">加载中…</div></div>
+      <div class="hint" style="margin-top:6px" id="obj-hint">
+        勾选常用表，写说明（可 <b>✨ AI 生成</b>）——自然语言取数会优先用它们
+      </div>
+    </div>
+  </aside>
+
+  <!-- ================= 右栏：AI 生成 + SQL 脚本 + 结果 ================= -->
+  <section>
+    <div class="card ai-panel" style="margin:0 0 12px">
+      <h3 style="margin:0 0 8px;font-size:13.5px">AI 生成</h3>
+      <div class="ai-input-wrap" style="position:relative">
+        <textarea id="inp-question" rows="3" spellcheck="false"
+                  placeholder="用一句话描述需求…&#10;Enter 发送，Ctrl+Enter 换行"></textarea>
+        <div class="ac-box ac-status" id="ac-box-q" hidden></div>
+      </div>
+      <div class="row" style="margin-top:8px;gap:8px;align-items:center">
+        <button type="button" class="btn btn--primary btn-sm" id="btn-generate">发送（Enter）</button>
+        <span class="muted" id="ai-hint" style="font-size:11.5px">Tab 补全表名/列名；生成后自动执行</span>
+      </div>
+    </div>
+
+    <div class="editor-wrap" id="editor-wrap">
+      <pre class="code-layer" id="code-layer" aria-hidden="true"></pre>
+      <textarea id="sql-editor" spellcheck="false"
+                placeholder="SELECT * FROM 银行日志 ORDER BY 交易日期 DESC; -- Ctrl+Enter 执行"></textarea>
+      <div class="ac-box ac-status" id="ac-box-editor" hidden></div>
+    </div>
+
+    <div class="run-bar">
+      <button class="btn btn--primary" id="btn-run">执行（Ctrl+Enter）</button>
+      <button class="btn btn-sm" id="btn-clear-sql">清空</button>
+      <span class="muted" id="run-hint"></span>
+    </div>
+
+    <div id="sql-result"></div>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ base_path }}/static/js/ui.js?v={{ asset_ver }}"></script>
+<script src="{{ base_path }}/static/js/sql-console.js?v={{ asset_ver }}"></script>
+{% endblock %}

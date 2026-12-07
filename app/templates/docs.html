@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DataCentor 数据中心 · API 接口文档</title>
+  <link rel="icon" href="{{ base_path }}/static/favicon.svg" type="image/svg+xml">
+  <!-- 全部使用本地静态资源，内网/离线环境同样可用（与既有后台页面一致） -->
+  <link rel="stylesheet" href="{{ base_path }}/static/swagger/swagger-ui.css">
+  <style>
+    body { margin: 0; font-family: "Microsoft YaHei", -apple-system, sans-serif; }
+    .docs-head {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 16px; flex-wrap: wrap;
+      padding: 14px 26px; background: #0f172a; color: #e2e8f0;
+    }
+    .docs-brand { display: flex; align-items: center; gap: 12px; }
+    .docs-mark {
+      width: 36px; height: 36px; border-radius: 8px;
+      background: #1d4ed8; color: #fff; display: grid; place-items: center;
+      font-weight: 700; font-size: 13px;
+    }
+    .docs-brand-text { display: flex; flex-direction: column; line-height: 1.25; }
+    .docs-brand-text small { color: #94a3b8; font-size: 11.5px; }
+    .docs-links { display: flex; gap: 16px; }
+    .docs-link { color: #93c5fd; text-decoration: none; font-size: 13px; }
+    .docs-link:hover { text-decoration: underline; }
+    .docs-tip {
+      margin: 0; padding: 10px 26px;
+      background: #eff6ff; color: #1e40af; font-size: 13px;
+      border-bottom: 1px solid #bfdbfe;
+    }
+    #swagger-ui { padding: 8px 12px 40px; }
+  </style>
+</head>
+<body>
+  <header class="docs-head">
+    <div class="docs-brand">
+      <span class="docs-mark">DC</span>
+      <div class="docs-brand-text">
+        <strong>DataCentor 数据中心 · API 接口文档</strong>
+        <small>查 / 存 / 删 三个接口 · 在线调试 · 内网可用</small>
+      </div>
+    </div>
+    <nav class="docs-links">
+      <a href="{{ base_path }}/admin" class="docs-link">返回管理台</a>
+      <a href="{{ base_path }}/openapi.json" class="docs-link" target="_blank" rel="noreferrer">OpenAPI 规范</a>
+      <a href="{{ base_path }}/redoc" class="docs-link" target="_blank" rel="noreferrer">ReDoc 版</a>
+    </nav>
+  </header>
+
+  <div class="docs-tip">
+    <strong>怎么用：</strong>
+    展开任一接口 → 点 <b>Try it out</b> → 修改参数或请求体 → 点 <b>Execute</b>，
+    即可向本服务发起真实请求，下方显示「请求地址 / 状态码 / 响应体」。
+    实体名（entity）必须与「实体配置」页里配置的名称完全一致。
+  </div>
+
+  <div id="swagger-ui"></div>
+
+  <script>window.DC_BASE_PATH = "{{ base_path }}";</script>
+  <script src="{{ base_path }}/static/swagger/swagger-ui-bundle.js"></script>
+  <script src="{{ base_path }}/static/swagger/swagger-ui-standalone-preset.js"></script>
+  <script>
+    window.addEventListener("load", function () {
+      window.ui = SwaggerUIBundle({
+        url: "{{ base_path }}/openapi.json",
+        dom_id: "#swagger-ui",
+        deepLinking: true,
+        docExpansion: "list",
+        defaultModelsExpandDepth: 1,
+        defaultModelExpandDepth: 3,
+        displayRequestDuration: true,
+        filter: true,
+        persistAuthorization: true,
+        presets: [SwaggerUIBundle.presets.apis, SwaggerUIStandalonePreset],
+        layout: "StandaloneLayout"
+      });
+    });
+  </script>
+</body>
+</html>
